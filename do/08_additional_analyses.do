@@ -10,7 +10,7 @@
 * R7   Bounds for the invalid attendance code (hv121 = 9) in 2003 and 2008
 * R8   Fairlie decomposition (random ordering), early vs late period
 * R9   Fairlie and Oaxaca-Blinder decompositions, 2014 vs 2022
-* R10  Coding of hv110 / hv121 by education in 1993-98
+* R10. Coding of the attendance item (hv110 in 1993-98, hv121 later) by education in 1993-98
 *
 * Requires 00_master.do and 01_build.do to have been run.
 * Each block is wrapped in -capture noisily- so one failure does not stop the rest.
@@ -61,7 +61,7 @@ capture noisily {
     svy, subpop(if cc & wave>=2008): logit attend ib2008.wave `X3', or
     testparm i.wave
     di _n "=== R2c. Pairwise period contrasts from M3 ==="
-    svy, subpop(cc): logit attend ib2014.period3 `X3'
+    svy, subpop(cc): logit attend ib3.period3 `X3'
     lincom 1.period3, or     // 1993-98 vs 2014-22
     lincom 2.period3, or     // 2003-08 vs 2014-22
     svy, subpop(cc): logit attend ib2.period3 `X3'
@@ -206,12 +206,11 @@ capture noisily {
 capture restore
 
 *------------------------------------------------------------------------------
-* R10. Coding of hv110 / hv121 by education in 1993-98
+* R10. Coding of the attendance item (hv110 in 1993-98, hv121 later) by education in 1993-98
 *------------------------------------------------------------------------------
 capture noisily {
-    di _n "=== R10. hv110 / hv121 by education ==="
+    di _n "=== R10. attendance item by education ==="
     tab hv121_raw educ3 if tgt & wave<=1998, missing col
-    tab hv110 educ3 if tgt & wave<=1998, missing col
     tab hv121_raw educ3 if tgt & wave>=2003, missing col
 }
 

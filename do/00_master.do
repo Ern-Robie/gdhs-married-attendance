@@ -25,8 +25,17 @@ set seed 20261108
 global ROOT "`c(pwd)'"
 capture confirm file "$ROOT/do/00_master.do"
 if _rc {
-    di as err "Set the working directory to the project folder (the one containing do/ and raw/)."
-    exit 601
+    capture confirm file "$ROOT/00_master.do"
+    if !_rc global ROOT "$ROOT/.."                          // working directory is do/
+    else {
+        capture confirm file "$ROOT/gdhs_married_attendance/do/00_master.do"
+        if !_rc global ROOT "$ROOT/gdhs_married_attendance"  // working directory is one level above
+        else {
+            di as err "00_master.do not found. Working directory is: `c(pwd)'"
+            di as err "Use cd to move to the project folder (the one containing do/ and raw/)."
+            exit 601
+        }
+    }
 }
 global RAW "$ROOT/raw"
 global DO  "$ROOT/do"
@@ -61,7 +70,7 @@ global IR_2022 "GHIR8CFL"
 *------------------------------------------------------------------------------
 global WQ  "wq3"               // wealth variable in the models: three-group pooled-PCA index
                                // (alternatives: wq_pca, five groups; wq_dhs, DHS v190)
-global FG0 "1993 1998"         // decomposition: early-period surveys
+global FG0 "1993 1998 2003 2008"  // decomposition: early-period surveys
 global FG1 "2014 2022"         // decomposition: late-period surveys
 
 *------------------------------------------------------------------------------

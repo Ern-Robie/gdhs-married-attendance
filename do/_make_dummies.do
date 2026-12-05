@@ -23,15 +23,11 @@ foreach q of local _wl {
     }
 }
 global WQD "`_wd'"
-* religion: 'other' dummy only if that category is present
+* religion: Christian (reference), Muslim, and traditional/none/other combined
+* (the 'other' category is too small to enter a decomposition on its own)
 gen byte rel_mus  = (relig4==2)        if !missing(relig4)
-gen byte rel_trad = (relig4==3)        if !missing(relig4)
+gen byte rel_trad = (relig4>=3)        if !missing(relig4)
 global RELD "rel_mus rel_trad"
-quietly count if relig4==4
-if r(N)>0 {
-    gen byte rel_oth = (relig4==4) if !missing(relig4)
-    global RELD "$RELD rel_oth"
-}
 gen byte child    = has_child
 
 global FX "age20_24 rural z_mid z_north $WQD $RELD ed_prim ed_sec child early_mar cohab"

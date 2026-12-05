@@ -9,6 +9,7 @@
 * B5  Oaxaca-Blinder decompositions with Yun (2005) normalisation
 * B6  Pregnancy and age of the youngest child
 * B7  Minimum detectable interaction odds ratios
+* B8  2022 versus 1993 and 1998 with covariates added one at a time
 *
 * Requires 00_master.do and 01_build.do to have been run.
 * Subsets are taken with -svy, subpop()- rather than -keep- so that the design
@@ -81,18 +82,24 @@ capture noisily {
     svy, subpop(nm_cc): regress attend i.union_st##i.period2 ///
         i.agegrp i.urban i.zone3 i.${WQ} i.relig4
 
-    di _n "=== B2e. Age-specific: women aged 20-24 only (2008-22 and all surveys) ==="
+    di _n "=== B2e. Age-specific: women aged 20-24 only (2008-22 and all surveys; ratio and risk-difference scales) ==="
     svy, subpop(if nm_cc & agegrp==2 & wave>=2008): poisson attend i.union_st##i.w2022 ///
         i.urban i.zone3 i.${WQ} i.relig4, irr
     svy, subpop(if nm_cc & agegrp==2): poisson attend i.union_st##i.period2 ///
         i.urban i.zone3 i.${WQ} i.relig4, irr
     svy, subpop(if nm_cc & agegrp==2 & wave>=2008): regress attend i.union_st##i.w2022 ///
         i.urban i.zone3 i.${WQ} i.relig4
+    svy, subpop(if nm_cc & agegrp==2): regress attend i.union_st##i.period2 ///
+        i.urban i.zone3 i.${WQ} i.relig4
     di _n "=== B2f. Finer age bands (15-17, 18-19, 20-22, 23-24) in place of the 2-group age ==="
     tab ageband union_st if nm_cc & wave>=2008
     svy, subpop(if nm_cc & wave>=2008 & !missing(ageband)): poisson attend i.union_st##i.w2022 ///
         i.ageband i.urban i.zone3 i.${WQ} i.relig4, irr
     svy, subpop(if nm_cc & wave>=2008 & !missing(ageband)): logit attend i.union_st##i.w2022 ///
+        i.ageband i.urban i.zone3 i.${WQ} i.relig4, or
+    svy, subpop(if nm_cc & !missing(ageband)): poisson attend i.union_st##i.period2 ///
+        i.ageband i.urban i.zone3 i.${WQ} i.relig4, irr
+    svy, subpop(if nm_cc & !missing(ageband)): logit attend i.union_st##i.period2 ///
         i.ageband i.urban i.zone3 i.${WQ} i.relig4, or
     di _n "=== B2g. Weighted attendance by union status, age group and survey (2008-22) ==="
     svy, subpop(if nm_cc & wave>=2008): proportion attend, over(union_st agegrp w2022)
@@ -216,6 +223,51 @@ capture noisily {
             }
         }
     }
+}
+
+*==============================================================================
+* B8  2022 versus 1993 and 2022 versus 1998: covariates added one at a time
+*   Each model is the all-survey logit (complete cases) with the earlier survey
+*   as the reference category, so the last row reproduces M3. The odds ratio is
+*   for 2022 against the reference survey. Results are saved to
+*   $TAB/pairwise_2022_covariates.csv.
+*==============================================================================
+capture noisily {
+    di _n "=== B8. 2022 versus 1993 and 1998, covariates added one at a time ==="
+    local wqv "${WQ}"
+    local X3all "i.agegrp i.urban i.zone3 i.`wqv' i.relig4 i.educ3 i.has_child i.early_mar i.cohab"
+    tempname H
+    tempfile res
+    postfile `H' int ref str16 spec double(orr lo hi p) long(n events) using `res', replace
+    foreach r in 1993 1998 {
+        quietly count if cc & wave==`r'
+        local nr = r(N)
+        quietly count if cc & wave==2022
+        local n22 = r(N)
+        quietly count if cc & inlist(wave,`r',2022) & attend==1
+        local ev = r(N)
+        foreach s in none agegrp urban zone3 `wqv' relig4 educ3 has_child early_mar cohab all {
+            if "`s'"=="none" local rhs ""
+            else if "`s'"=="all" local rhs "`X3all'"
+            else local rhs "i.`s'"
+            quietly svy, subpop(cc): logit attend ib`r'.wave `rhs'
+            quietly lincom 2022.wave, or
+            post `H' (`r') ("`s'") (r(estimate)) (r(lb)) (r(ub)) (r(p)) (`nr'+`n22') (`ev')
+            di as txt "ref " `r' "  " %-10s "`s'" "  OR 2022 = " %6.2f r(estimate) ///
+                "  (" %5.2f r(lb) "-" %5.2f r(ub) ")  p = " %5.3f r(p)
+        }
+    }
+    postclose `H'
+    preserve
+    use `res', clear
+    format orr lo hi %6.2f
+    format p %6.3f
+    list, sepby(ref) noobs
+    export delimited using "$TAB/pairwise_2022_covariates.csv", replace
+    restore
+    di _n "--- Attenders by education, 1993-98 and 2022 (unweighted) ---"
+    tab educ3 attend if cc & inlist(wave,1993,1998), row
+    tab educ3 attend if cc & wave==2022, row
 }
 
 log close LOC
